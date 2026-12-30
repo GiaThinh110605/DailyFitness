@@ -5,6 +5,7 @@ pydantic
 PyJWT[crypto]
 python-dotenv
 python-multipart
+psycopg[binary]
 psycopg2-binary
 google-genai
 httpx

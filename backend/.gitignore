@@ -1,0 +1,24 @@
+# Secrets & Environment
+.env
+app/.env
+.env.*
+!.env.example
+
+# Virtualenv & Python caches
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Local databases & cloned external datasets
+*.db
+*.sqlite
+*.sqlite3
+data
+
+# OS
+.DS_Store

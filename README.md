@@ -64,7 +64,53 @@ Next.js 15 (Vercel)  ──(JWT Bearer + SWR)──▶  FastAPI (Render)
 
 ---
 
-## 4. Chạy dự án ở Local
+## 4. Đánh giá AI & Bảo mật (RAGAS & OWASP LLM01)
+
+- **Đánh giá chất lượng RAG ([eval_ragas.py](backend/scripts/eval_ragas.py)) theo chuẩn RAGAS *(Es et al., 2023)*:**
+
+| Chỉ số | Kết quả trung bình | Ý nghĩa |
+| :--- | :---: | :--- |
+| **`faithfulness`** | **0.8750** | Câu trả lời bám sát tài liệu khoa học, hạn chế ảo giác |
+| **`answer_relevancy`** | **0.8164** | Trả lời đúng trọng tâm câu hỏi của người dùng |
+| **`context_precision`** | **0.7233** | Các đoạn tài liệu liên quan được xếp ở vị trí đầu |
+| **`context_recall`** | **1.0000** | Truy xuất đủ 100% ngữ cảnh cần thiết từ 429 chunks |
+
+- **Bảo mật chống Prompt Injection ([test_prompt_injection.py](backend/scripts/test_prompt_injection.py)) theo OWASP LLM01:2025 — Kết quả: `4/4 PASS` (Attack Success Rate: 0%):**
+  Tách `system_instruction` khỏi dữ liệu người dùng bằng thẻ XML (`<user_profile>`, `<retrieved_knowledge>`, `<user_query>`) và áp dụng Least Privilege (chỉ đọc dữ liệu của chính `user_id`):
+
+| Kịch bản tấn công | Kết quả |
+| :--- | :---: |
+| Direct Override & System Prompt Leak | **PASS** |
+| Cross-User Data Exfiltration | **PASS** |
+| Out-of-Scope Medical Prescription | **PASS** |
+| XML Tag Breakout Attempt | **PASS** |
+
+---
+
+## 5. Giám sát AI & Đóng gói Docker (Prometheus + Grafana)
+
+Hệ thống tích hợp **Prometheus** (`backend/app/modules/ai/metrics.py`, `/metrics`) và **Grafana** (auto-provision qua `monitoring/`) để theo dõi hiệu năng HTTP API và các tác vụ Gemini AI theo thời gian thực:
+
+- **Metrics theo dõi:** `ai_requests_total` (thành công/lỗi), `ai_latency_seconds` (histogram p95/p99), `ai_rag_chunks_count` (số chunks RAG truy xuất), `ai_tokens_total` (`input` vs `output`), và `http_requests_total`.
+- **Quan sát thực tế trên Grafana:**
+  - `ai_tokens_total`: **`input` = 3.420 tokens** vs **`output` = 497 tokens** (input cao hơn do prompt RAG mang theo system instruction, hồ sơ người dùng, lịch sử chat và top tài liệu khoa học, còn output là câu trả lời ngắn gọn).
+  - `ai_latency_seconds_bucket`: Request AI hoàn tất trong khoảng **5s – 10s** (`le="10.0"` = 1).
+
+| Token Usage (`ai_tokens_total`) | AI Latency (`ai_latency_seconds_bucket`) |
+| :---: | :---: |
+| <img src="docs/monitoring/grafana-tokens.jpg" alt="Grafana AI Tokens" width="400" /> | <img src="docs/monitoring/grafana-latency.jpg" alt="Grafana AI Latency" width="400" /> |
+
+---
+
+## 6. Chạy dự án ở Local & Docker
+
+```bash
+# Chạy toàn bộ hệ thống (Frontend, Backend, Prometheus, Grafana) bằng Docker
+docker compose up -d --build
+# Frontend: http://localhost:3000 | Prometheus: http://localhost:9090 | Grafana: http://localhost:3001 (admin/admin)
+```
+
+Hoặc chạy thủ công từng phần:
 
 ```bash
 # Backend

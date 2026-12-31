@@ -12,6 +12,9 @@ class ProfileOut(BaseModel):
     gender: Optional[str] = None
     height_cm: Optional[float] = None
     activity_level: Optional[str] = None
+    role: str = "USER"
+    plan_tier: str = "FREE"
+    is_locked: bool = False
     created_at: datetime
 
 

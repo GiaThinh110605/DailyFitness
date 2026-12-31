@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Check, Crown, LogOut, Save } from "lucide-react";
+import { Check, Crown, LogOut, Save, ShieldCheck } from "lucide-react";
 import { mutate } from "swr";
 import { AppShell } from "@/components/AppShell";
 import { ErrorState, LoadingState } from "@/components/StateViews";
@@ -213,6 +213,18 @@ export default function ProfilePage() {
               </div>
             )}
           </div>
+
+          {profile.role === "ADMIN" && (
+            <Link
+              href="/admin"
+              className="rounded-2xl bg-[var(--primary)] text-white p-4 flex items-center justify-between font-bold text-sm"
+            >
+              <span className="inline-flex items-center gap-2">
+                <ShieldCheck className="w-4 h-4" /> Cổng Quản trị Admin
+              </span>
+              <span>→</span>
+            </Link>
+          )}
 
           <Link
             href="/premium"

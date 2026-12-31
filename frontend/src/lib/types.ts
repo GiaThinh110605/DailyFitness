@@ -5,6 +5,9 @@ export interface Profile {
   gender: "MALE" | "FEMALE" | "OTHER" | null;
   height_cm: number | null;
   activity_level: string | null;
+  role?: string;
+  plan_tier?: string;
+  is_locked?: boolean;
   created_at: string;
 }
 

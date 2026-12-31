@@ -2,8 +2,10 @@ import os
 from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from prometheus_fastapi_instrumentator import Instrumentator
 from sqlalchemy import text
 from app.core.database import Base, engine
+from app.modules.admin.router import router as admin_router
 from app.modules.ai.router import router as ai_router
 from app.modules.auth.router import router as auth_router
 from app.modules.exercises.router import router as exercises_router
@@ -20,7 +22,6 @@ from app.modules.users import models as _user_models  # noqa: F401
 from app.modules.weight import models as _weight_models  # noqa: F401
 from app.modules.workouts import models as _workout_models  # noqa: F401
 
-
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
     if engine is not None and os.getenv("TESTING") != "1":
@@ -35,6 +36,10 @@ async def lifespan(_app: FastAPI):
                           ADD COLUMN IF NOT EXISTS daily_burn_goal_kcal NUMERIC(7, 2) DEFAULT 300;
                         ALTER TABLE planned_meal_items
                           ADD COLUMN IF NOT EXISTS is_consumed BOOLEAN NOT NULL DEFAULT FALSE;
+                        ALTER TABLE profiles
+                          ADD COLUMN IF NOT EXISTS role VARCHAR(20) NOT NULL DEFAULT 'USER',
+                          ADD COLUMN IF NOT EXISTS plan_tier VARCHAR(20) NOT NULL DEFAULT 'FREE',
+                          ADD COLUMN IF NOT EXISTS is_locked BOOLEAN NOT NULL DEFAULT FALSE;
                         """
                     )
                 )
@@ -69,6 +74,9 @@ app.include_router(workouts_router, prefix=API_PREFIX)
 app.include_router(weight_router, prefix=API_PREFIX)
 app.include_router(nutrition_router, prefix=API_PREFIX)
 app.include_router(ai_router, prefix=API_PREFIX)
+app.include_router(admin_router, prefix=API_PREFIX)
+
+Instrumentator().instrument(app).expose(app, include_in_schema=False)
 
 
 @app.get("/health", tags=["System"])

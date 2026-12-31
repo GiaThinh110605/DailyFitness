@@ -1,6 +1,7 @@
 from datetime import date, datetime, timedelta, timezone
 import os
 from pathlib import Path
+import time
 from typing import Optional
 from uuid import UUID
 from dotenv import load_dotenv
@@ -9,6 +10,7 @@ from google import genai
 from google.genai import errors as genai_errors
 from google.genai import types
 from sqlalchemy.orm import Session
+from app.modules.ai.metrics import ai_latency_seconds, ai_requests_total, record_ai_usage
 from app.modules.nutrition.models import Food, MealLog, MealPlan, NutritionCalculation, NutritionProfile, PlannedMeal, PlannedMealItem
 from app.modules.nutrition.schemas import (
     MealLogCreate,
@@ -368,6 +370,7 @@ def analyze_meal_photo(image_bytes: bytes, mime_type: str) -> MealPhotoAnalysisO
         "Ước tính tên món, tổng khối lượng (gram), tổng calo (kcal), đạm (protein_g), tinh bột (carbs_g), "
         "chất béo (fat_g) và ghi chú ngắn gọn các thành phần chính bằng tiếng Việt."
     )
+    start_ts = time.perf_counter()
     try:
         res = client.models.generate_content(
             model="gemini-3.5-flash-lite",
@@ -380,13 +383,20 @@ def analyze_meal_photo(image_bytes: bytes, mime_type: str) -> MealPhotoAnalysisO
                 response_schema=MealPhotoAnalysisOut,
             ),
         )
+        ai_requests_total.labels(feature="meal_vision", status="success").inc()
+        ai_latency_seconds.labels(feature="meal_vision").observe(time.perf_counter() - start_ts)
+        record_ai_usage("meal_vision", res)
         return MealPhotoAnalysisOut.model_validate_json(res.text)
     except genai_errors.ClientError as exc:
+        ai_requests_total.labels(feature="meal_vision", status="error").inc()
+        ai_latency_seconds.labels(feature="meal_vision").observe(time.perf_counter() - start_ts)
         raise HTTPException(
             status_code=status.HTTP_502_BAD_GATEWAY,
             detail=f"Gemini Vision error ({exc.code}): {exc.message}",
         ) from exc
     except Exception as exc:
+        ai_requests_total.labels(feature="meal_vision", status="error").inc()
+        ai_latency_seconds.labels(feature="meal_vision").observe(time.perf_counter() - start_ts)
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
             detail=f"Không thể phân tích ảnh bữa ăn: {exc}",

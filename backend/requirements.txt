@@ -11,3 +11,7 @@ psycopg2-binary
 google-genai
 httpx
 pytest
+prometheus-fastapi-instrumentator
+prometheus-client
+prometheus-fastapi-instrumentator
+prometheus-client

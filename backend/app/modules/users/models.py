@@ -13,6 +13,9 @@ class Profile(Base):
     gender = Column(String(20), nullable=True)
     height_cm = Column(Numeric(5, 2), nullable=True)
     activity_level = Column(String(30), nullable=True, default="MODERATE")
+    role = Column(String(20), nullable=False, default="USER")
+    plan_tier = Column(String(20), nullable=False, default="FREE")
+    is_locked = Column(Boolean, nullable=False, default=False)
     created_at = Column(DateTime(timezone=True), nullable=False, default=lambda: datetime.now(timezone.utc))
 
 

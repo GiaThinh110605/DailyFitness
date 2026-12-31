@@ -1,14 +1,40 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Check, Crown, LogOut, Save, ShieldCheck } from "lucide-react";
+import { Camera, Check, Crown, LogOut, Save, ShieldCheck, Trash2, UserCircle2 } from "lucide-react";
 import { mutate } from "swr";
 import { AppShell } from "@/components/AppShell";
 import { ErrorState, LoadingState } from "@/components/StateViews";
 import { apiFetch, clearToken } from "@/lib/api";
 import type { Equipment, FitnessGoal, Profile } from "@/lib/types";
+
+async function compressAvatarFile(file: File): Promise<string> {
+  const dataUrl = await new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result));
+    reader.onerror = () => reject(new Error("Không thể đọc file ảnh"));
+    reader.readAsDataURL(file);
+  });
+  const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+    const el = new Image();
+    el.onload = () => resolve(el);
+    el.onerror = () => reject(new Error("File ảnh không hợp lệ"));
+    el.src = dataUrl;
+  });
+  const size = 256;
+  const canvas = document.createElement("canvas");
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) throw new Error("Trình duyệt không hỗ trợ xử lý ảnh");
+  const minSide = Math.min(img.width, img.height);
+  const sx = (img.width - minSide) / 2;
+  const sy = (img.height - minSide) / 2;
+  ctx.drawImage(img, sx, sy, minSide, minSide, 0, 0, size, size);
+  return canvas.toDataURL("image/jpeg", 0.8);
+}
 
 export default function ProfilePage() {
   const router = useRouter();
@@ -20,8 +46,10 @@ export default function ProfilePage() {
   const [heightCm, setHeightCm] = useState("");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [savingAvatar, setSavingAvatar] = useState(false);
   const [savingGoal, setSavingGoal] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const avatarInputRef = useRef<HTMLInputElement | null>(null);
 
   const loadProfile = useCallback(async () => {
     setLoading(true);
@@ -85,6 +113,46 @@ export default function ProfilePage() {
     router.push("/auth");
   }
 
+  async function handleAvatarChange(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    setSavingAvatar(true);
+    setError(null);
+    try {
+      const compressed = await compressAvatarFile(file);
+      const updated = await apiFetch<Profile>("/me", {
+        method: "PATCH",
+        body: JSON.stringify({ avatar_url: compressed }),
+      });
+      setProfile(updated);
+      void mutate("/me", updated, false);
+      void mutate("/home/summary");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Không thể cập nhật ảnh đại diện");
+    } finally {
+      setSavingAvatar(false);
+    }
+  }
+
+  async function handleRemoveAvatar() {
+    setSavingAvatar(true);
+    setError(null);
+    try {
+      const updated = await apiFetch<Profile>("/me", {
+        method: "PATCH",
+        body: JSON.stringify({ avatar_url: null }),
+      });
+      setProfile(updated);
+      void mutate("/me", updated, false);
+      void mutate("/home/summary");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Không thể xóa ảnh đại diện");
+    } finally {
+      setSavingAvatar(false);
+    }
+  }
+
   async function handleChangeGoal(goalType: "LOSE_FAT" | "MAINTAIN" | "GAIN_MUSCLE") {
     setSavingGoal(true);
     setError(null);
@@ -116,8 +184,54 @@ export default function ProfilePage() {
             onSubmit={handleSave}
             className="rounded-2xl bg-[var(--surface-lowest)] border border-[var(--outline-variant)] p-4 space-y-3"
           >
-            <h2 className="font-bold text-sm">Thông tin cá nhân &amp; Thiết bị</h2>
-            <p className="text-[11px] font-mono-num text-[var(--outline)]">ID: {profile.id}</p>
+            <div className="flex items-center gap-4 pb-2 border-b border-[var(--outline-variant)]/60">
+              <div className="relative shrink-0">
+                {profile.avatar_url ? (
+                  <img
+                    src={profile.avatar_url}
+                    alt={profile.full_name || "Avatar"}
+                    className="w-16 h-16 rounded-full object-cover border-2 border-[var(--primary)]/30"
+                  />
+                ) : (
+                  <div className="w-16 h-16 rounded-full bg-[var(--surface-low)] border border-[var(--outline-variant)] flex items-center justify-center text-[var(--outline)]">
+                    <UserCircle2 className="w-9 h-9" />
+                  </div>
+                )}
+              </div>
+              <div className="flex-1 min-w-0 space-y-1.5">
+                <h2 className="font-bold text-sm">Thông tin cá nhân &amp; Thiết bị</h2>
+                <p className="text-[11px] font-mono-num text-[var(--outline)] truncate">ID: {profile.id}</p>
+                <div className="flex flex-wrap items-center gap-2 pt-0.5">
+                  <input
+                    ref={avatarInputRef}
+                    type="file"
+                    accept="image/*"
+                    onChange={handleAvatarChange}
+                    className="hidden"
+                  />
+                  <button
+                    type="button"
+                    disabled={savingAvatar}
+                    onClick={() => avatarInputRef.current?.click()}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[var(--primary)]/12 text-[var(--primary)] hover:bg-[var(--primary)]/20 text-xs font-semibold transition-colors disabled:opacity-50"
+                  >
+                    <Camera className="w-3.5 h-3.5" />
+                    {savingAvatar ? "Đang tải..." : "Đổi ảnh đại diện"}
+                  </button>
+                  {profile.avatar_url && (
+                    <button
+                      type="button"
+                      disabled={savingAvatar}
+                      onClick={handleRemoveAvatar}
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-[var(--surface-low)] text-[var(--outline)] hover:text-[var(--error)] text-xs font-medium transition-colors disabled:opacity-50"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                      Xóa ảnh
+                    </button>
+                  )}
+                </div>
+              </div>
+            </div>
             <input
               type="text"
               value={fullName}

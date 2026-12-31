@@ -8,6 +8,7 @@ class ProfileOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
     id: UUID
     full_name: Optional[str] = None
+    avatar_url: Optional[str] = None
     date_of_birth: Optional[date] = None
     gender: Optional[str] = None
     height_cm: Optional[float] = None
@@ -20,6 +21,7 @@ class ProfileOut(BaseModel):
 
 class ProfileUpdate(BaseModel):
     full_name: Optional[str] = Field(default=None, max_length=150)
+    avatar_url: Optional[str] = Field(default=None, max_length=500_000)
     date_of_birth: Optional[date] = None
     gender: Optional[str] = Field(default=None, pattern="^(MALE|FEMALE|OTHER)$")
     height_cm: Optional[float] = Field(default=None, gt=50, lt=260)

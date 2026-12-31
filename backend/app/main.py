@@ -37,6 +37,7 @@ async def lifespan(_app: FastAPI):
                         ALTER TABLE planned_meal_items
                           ADD COLUMN IF NOT EXISTS is_consumed BOOLEAN NOT NULL DEFAULT FALSE;
                         ALTER TABLE profiles
+                          ADD COLUMN IF NOT EXISTS avatar_url TEXT,
                           ADD COLUMN IF NOT EXISTS role VARCHAR(20) NOT NULL DEFAULT 'USER',
                           ADD COLUMN IF NOT EXISTS plan_tier VARCHAR(20) NOT NULL DEFAULT 'FREE',
                           ADD COLUMN IF NOT EXISTS is_locked BOOLEAN NOT NULL DEFAULT FALSE;

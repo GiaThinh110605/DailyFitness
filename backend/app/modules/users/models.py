@@ -1,6 +1,6 @@
 import uuid
 from datetime import datetime, timezone
-from sqlalchemy import Boolean, Column, Date, DateTime, ForeignKey, Numeric, String, Uuid
+from sqlalchemy import Boolean, Column, Date, DateTime, ForeignKey, Numeric, String, Text, Uuid
 from app.core.database import Base
 
 
@@ -9,6 +9,7 @@ class Profile(Base):
 
     id = Column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)
     full_name = Column(String(150), nullable=True)
+    avatar_url = Column(Text, nullable=True)
     date_of_birth = Column(Date, nullable=True)
     gender = Column(String(20), nullable=True)
     height_cm = Column(Numeric(5, 2), nullable=True)

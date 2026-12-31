@@ -1,6 +1,7 @@
 export interface Profile {
   id: string;
   full_name: string | null;
+  avatar_url?: string | null;
   date_of_birth: string | null;
   gender: "MALE" | "FEMALE" | "OTHER" | null;
   height_cm: number | null;

@@ -102,22 +102,60 @@ Hệ thống tích hợp **Prometheus** (`backend/app/modules/ai/metrics.py`, `/
 
 ---
 
-## 6. Chạy dự án ở Local & Docker
+## 6. Hướng dẫn chạy & Kiểm thử (Run & Test)
+
+### 6.1. Chạy toàn bộ hệ thống bằng Docker (Khuyên dùng)
+
+> Đảm bảo đã cấu hình `backend/.env` (`DATABASE_URL`, `GEMINI_API_KEY`, `JWT_SECRET_KEY`, ...).
 
 ```bash
-# Chạy toàn bộ hệ thống (Frontend, Backend, Prometheus, Grafana) bằng Docker
+# Build và chạy toàn bộ stack (Frontend, Backend, Prometheus, Grafana)
 docker compose up -d --build
-# Frontend: http://localhost:3000 | Prometheus: http://localhost:9090 | Grafana: http://localhost:3001 (admin/admin)
+
+# Xem log / dừng hệ thống
+docker compose logs -f
+docker compose down
 ```
 
-Hoặc chạy thủ công từng phần:
+- **Frontend:** `http://localhost:3000`
+- **Backend API & Docs:** `http://localhost:8000/docs`
+- **Backend Metrics:** `http://localhost:8000/metrics`
+- **Prometheus:** `http://localhost:9090`
+- **Grafana:** `http://localhost:3001` (tài khoản mặc định: `admin` / `admin`)
+
+### 6.2. Chạy thủ công ở Local
 
 ```bash
-# Backend
-cd backend && pip install -r requirements.txt
+# 1. Backend (FastAPI)
+cd backend
+pip install -r requirements.txt
 uvicorn app.main:app --reload
 
-# Frontend
-cd frontend && npm install
+# 2. Frontend (Next.js)
+cd frontend
+npm install
 npm run dev
+```
+
+### 6.3. Chạy Test & Đánh giá AI
+
+```bash
+# 1. Unit & Integration Test Backend (Pytest)
+cd backend
+TESTING=1 pytest -v
+
+# 2. Kiểm tra TypeScript & Build Frontend
+cd frontend
+npx tsc --noEmit && npm run build
+
+# 3. Đánh giá chất lượng RAG (RAGAS)
+cd backend
+python scripts/eval_ragas.py
+
+# 4. Kiểm thử bảo mật Prompt Injection (OWASP LLM01)
+cd backend
+python scripts/test_prompt_injection.py
+
+# 5. Kiểm tra nhanh endpoint Prometheus metrics
+curl -i http://localhost:8000/metrics
 ```

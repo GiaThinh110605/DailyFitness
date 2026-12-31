@@ -2,6 +2,9 @@
 
 import Link from "next/link";
 import { ArrowLeft, Moon, Sun, UserCircle2 } from "lucide-react";
+import useSWR from "swr";
+import { apiFetch, getToken } from "@/lib/api";
+import type { Profile } from "@/lib/types";
 import { useAppSettings } from "./AppSettingsProvider";
 import { BottomNav } from "./BottomNav";
 
@@ -15,6 +18,11 @@ interface AppShellProps {
 
 export function AppShell({ title, backHref, hideBottomNav, rightSlot, children }: AppShellProps) {
   const { lang, theme, toggleLang, toggleTheme } = useAppSettings();
+  const hasToken = typeof window !== "undefined" && Boolean(getToken());
+  const { data: profile } = useSWR<Profile>(hasToken ? "/me" : null, apiFetch, {
+    revalidateOnFocus: false,
+    dedupingInterval: 30000,
+  });
 
   return (
     <div className="min-h-screen w-full flex flex-col md:flex-row">
@@ -57,7 +65,15 @@ export function AppShell({ title, backHref, hideBottomNav, rightSlot, children }
                 aria-label={lang === "vi" ? "Hồ sơ và cài đặt" : "Profile and settings"}
                 className="p-1 rounded-full hover:bg-[var(--surface-low)] text-[var(--on-surface-variant)]"
               >
-                <UserCircle2 className="w-6 h-6" />
+                {profile?.avatar_url ? (
+                  <img
+                    src={profile.avatar_url}
+                    alt={profile.full_name || "Avatar"}
+                    className="w-7 h-7 rounded-full object-cover border border-[var(--outline-variant)]"
+                  />
+                ) : (
+                  <UserCircle2 className="w-6 h-6" />
+                )}
               </Link>
             </div>
           </div>

@@ -2,6 +2,7 @@
 .env
 .env.*
 !.env.example
+monitoring/**/prometheus.cloud.yml
 
 # Python
 .venv/

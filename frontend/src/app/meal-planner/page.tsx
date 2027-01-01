@@ -39,6 +39,7 @@ export default function MealPlannerPage() {
   const [loading, setLoading] = useState(true);
   const [generating, setGenerating] = useState(false);
   const [swappingId, setSwappingId] = useState<string | null>(null);
+  const [justSwappedId, setJustSwappedId] = useState<string | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -91,12 +92,29 @@ export default function MealPlannerPage() {
     setSwappingId(itemId);
     setError(null);
     try {
-      await apiFetch(`/meal-plan-items/${itemId}/swap`, {
-        method: "POST",
-        body: chosenFoodId ? JSON.stringify({ food_id: chosenFoodId }) : undefined,
-      });
+      const updated = await apiFetch<MealPlan["meals"][number]["items"][number]>(
+        `/meal-plan-items/${itemId}/swap`,
+        {
+          method: "POST",
+          body: chosenFoodId ? JSON.stringify({ food_id: chosenFoodId }) : undefined,
+        }
+      );
       setSwapTargetItemId(null);
-      await loadPlans();
+      setPlans((prev) =>
+        prev.map((p) => ({
+          ...p,
+          meals: p.meals.map((m) => ({
+            ...m,
+            items: m.items.map((it) => (it.id === itemId ? updated : it)),
+          })),
+        }))
+      );
+      void mutate("/home/summary");
+      void mutate("/nutrition/summary");
+      setJustSwappedId(itemId);
+      setTimeout(() => {
+        setJustSwappedId((cur) => (cur === itemId ? null : cur));
+      }, 1800);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Không thể đổi món");
     } finally {
@@ -124,6 +142,10 @@ export default function MealPlannerPage() {
       );
       void mutate("/home/summary");
       void mutate("/nutrition/summary");
+      setJustSwappedId(itemId);
+      setTimeout(() => {
+        setJustSwappedId((cur) => (cur === itemId ? null : cur));
+      }, 1800);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Không thể cập nhật trạng thái đã ăn");
     }
@@ -351,10 +373,17 @@ export default function MealPlannerPage() {
           {tab !== "grocery" ? (
             <div className="space-y-4">
               {displayedMeals.map((meal) =>
-                meal.items.map((item) => (
+                meal.items.map((item) => {
+                  const isSwappingThis = swappingId === item.id;
+                  const isJustSwapped = justSwappedId === item.id;
+                  return (
                   <div
                     key={item.id}
-                    className="rounded-2xl bg-[var(--surface-lowest)] border border-[var(--outline-variant)] overflow-hidden shadow-xs"
+                    className={`rounded-2xl bg-[var(--surface-lowest)] border overflow-hidden shadow-xs transition-all ${
+                      isJustSwapped
+                        ? "border-[var(--fresh-lime)] ring-2 ring-[var(--fresh-lime)]/60"
+                        : "border-[var(--outline-variant)]"
+                    }`}
                   >
                     <div className="relative h-40 bg-[var(--surface-low)]">
                       {item.image_url_snapshot && (
@@ -362,8 +391,18 @@ export default function MealPlannerPage() {
                         <img
                           src={item.image_url_snapshot}
                           alt={item.food_name_snapshot}
-                          className="w-full h-full object-cover"
+                          className={`w-full h-full object-cover transition-opacity ${
+                            isSwappingThis ? "opacity-45" : "opacity-100"
+                          }`}
                         />
+                      )}
+                      {isSwappingThis && (
+                        <div className="absolute inset-0 z-10 flex items-center justify-center bg-black/35 backdrop-blur-[1px]">
+                          <span className="px-3 py-1.5 rounded-full bg-black/75 text-white text-xs font-semibold inline-flex items-center gap-1.5">
+                            <ArrowLeftRight className="w-3.5 h-3.5 animate-spin text-[var(--fresh-lime)]" />
+                            Đang đổi món...
+                          </span>
+                        </div>
                       )}
                       <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/15 to-transparent" />
                       <div className="absolute top-3 left-3 right-3 flex justify-between items-center">
@@ -400,24 +439,26 @@ export default function MealPlannerPage() {
                         </button>
                         <button
                           type="button"
-                          disabled={swappingId === item.id}
+                          disabled={isSwappingThis}
                           onClick={() => handleSwap(item.id)}
-                          className="px-2.5 py-1 rounded-full bg-[var(--surface-low)] hover:bg-[var(--surface-high)] font-semibold inline-flex items-center gap-1"
+                          className="px-2.5 py-1 rounded-full bg-[var(--surface-low)] hover:bg-[var(--surface-high)] font-semibold inline-flex items-center gap-1 disabled:opacity-60"
                         >
-                          <ArrowLeftRight className="w-3 h-3 text-[var(--primary)]" />
-                          Đổi nhanh
+                          <ArrowLeftRight className={`w-3 h-3 text-[var(--primary)] ${isSwappingThis ? "animate-spin" : ""}`} />
+                          {isSwappingThis ? "Đang đổi..." : "Đổi nhanh"}
                         </button>
                         <button
                           type="button"
+                          disabled={isSwappingThis}
                           onClick={() => setSwapTargetItemId(item.id)}
-                          className="px-2.5 py-1 rounded-full bg-[var(--primary)] text-white font-semibold"
+                          className="px-2.5 py-1 rounded-full bg-[var(--primary)] text-white font-semibold disabled:opacity-60"
                         >
                           Chọn theo yêu cầu
                         </button>
                       </div>
                     </div>
                   </div>
-                ))
+                  );
+                })
               )}
             </div>
           ) : (

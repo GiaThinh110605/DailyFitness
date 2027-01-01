@@ -4,6 +4,7 @@ Nền tảng đồng hành tập luyện và dinh dưỡng cá nhân hóa tích 
 
 - **Live Demo (Vercel):** https://daily-fitness-p5wr9xdam-sjsjsmsmsjs-projects.vercel.app/
 - **Backend API (Render):** `https://dailyfitness.onrender.com/api/v1`
+- **Video Demo (TikTok):** [Xem video demo thực tế trên TikTok](https://www.tiktok.com/@hctonvuiv/video/7725737263392378120?is_from_webapp=1&sender_device=pc)
 
 ---
 

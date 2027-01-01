@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { FlipHorizontal2, Upload, Video } from "lucide-react";
+import { FlipHorizontal2, SwitchCamera, Upload, Video } from "lucide-react";
 import { ExerciseAnimation } from "./ExerciseAnimation";
 
 interface FeedbackEvent {
@@ -63,6 +63,7 @@ export function CameraPoseCoach({
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [sourceMode, setSourceMode] = useState<"webcam" | "video">("webcam");
+  const [facingMode, setFacingMode] = useState<"user" | "environment">("user");
   const [videoUrl, setVideoUrl] = useState<string | null>(null);
   const [mirrored, setMirrored] = useState(true);
   const [statusMsg, setStatusMsg] = useState("Đang khởi tạo Camera...");
@@ -111,7 +112,7 @@ export function CameraPoseCoach({
 
         if (sourceMode === "webcam") {
           stream = await navigator.mediaDevices.getUserMedia({
-            video: { facingMode: "user", width: { ideal: 640 }, height: { ideal: 480 } },
+            video: { facingMode, width: { ideal: 640 }, height: { ideal: 480 } },
             audio: false,
           });
           if (cancelled) {
@@ -273,7 +274,7 @@ export function CameraPoseCoach({
       landmarker?.close();
       stream?.getTracks().forEach((t) => t.stop());
     };
-  }, [isLive, exerciseName, sourceMode, videoUrl]);
+  }, [isLive, exerciseName, sourceMode, videoUrl, facingMode]);
 
   return (
     <div className="space-y-2.5">
@@ -326,6 +327,22 @@ export function CameraPoseCoach({
             {exerciseName}
           </span>
           <div className="flex items-center gap-1.5 pointer-events-auto">
+            {sourceMode === "webcam" && (
+              <button
+                type="button"
+                onClick={() => {
+                  const next = facingMode === "user" ? "environment" : "user";
+                  setFacingMode(next);
+                  setMirrored(next === "user");
+                }}
+                aria-label="Đổi camera trước/sau"
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full bg-black/65 text-white text-[11px] font-semibold"
+                title="Đổi camera trước/sau"
+              >
+                <SwitchCamera className="w-3.5 h-3.5" />
+                <span>{facingMode === "user" ? "Trước" : "Sau"}</span>
+              </button>
+            )}
             <button
               type="button"
               onClick={() => setMirrored((m) => !m)}

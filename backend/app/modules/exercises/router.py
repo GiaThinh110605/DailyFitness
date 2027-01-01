@@ -1,3 +1,4 @@
+import time
 from typing import Optional
 from uuid import UUID
 from fastapi import APIRouter, Query, status
@@ -6,8 +7,11 @@ from app.modules.exercises import schemas, service
 
 router = APIRouter(tags=["Exercise Library"])
 
+_EXERCISE_LIST_CACHE: dict[tuple, tuple[float, schemas.ExerciseListOut]] = {}
+_CACHE_TTL_SECONDS = 300.0
 
-def _serialize_exercise(ex) -> dict:
+
+def _serialize_exercise(ex, include_detail: bool = True) -> dict:
     eq_names = [link.equipment.name for link in ex.equipment_links if link.equipment]
     muscles = [
         {"id": link.muscle.id, "name": link.muscle.name, "role": link.role}
@@ -15,21 +19,28 @@ def _serialize_exercise(ex) -> dict:
         if link.muscle
     ]
     primary = [m["name"] for m in muscles if m["role"] == "PRIMARY"]
-    return {
+    data = {
         "id": ex.id,
         "name": ex.name,
+        "name_vi": ex.name_vi,
         "description": ex.description,
         "difficulty": ex.difficulty,
         "exercise_type": ex.exercise_type,
         "media": ex.media,
         "equipment_names": eq_names,
         "primary_muscles": primary,
-        "instructions": ex.instructions,
-        "instructions_vi": ex.instructions_vi,
-        "safety_notes": ex.safety_notes,
-        "errors": ex.errors,
-        "muscles": muscles,
     }
+    if include_detail:
+        data.update(
+            {
+                "instructions": ex.instructions,
+                "instructions_vi": ex.instructions_vi,
+                "safety_notes": ex.safety_notes,
+                "errors": ex.errors,
+                "muscles": muscles,
+            }
+        )
+    return data
 
 
 @router.get("/exercises", response_model=schemas.ExerciseListOut)
@@ -44,10 +55,25 @@ def browse_exercises(
     page: int = Query(default=1, ge=1),
     limit: int = Query(default=20, ge=1, le=100),
 ):
+    cache_key = (q or "", muscle or "", equipment or "", difficulty or "", type or "", page, limit)
+    now = time.monotonic()
+    cached = _EXERCISE_LIST_CACHE.get(cache_key)
+    if cached and (now - cached[0]) < _CACHE_TTL_SECONDS:
+        return cached[1]
+
     items, total = service.list_exercises(
         db, q=q, muscle=muscle, equipment=equipment, difficulty=difficulty, exercise_type=type, page=page, limit=limit
     )
-    return schemas.ExerciseListOut(items=[_serialize_exercise(ex) for ex in items], total=total, page=page, limit=limit)
+    result = schemas.ExerciseListOut(
+        items=[_serialize_exercise(ex, include_detail=False) for ex in items],
+        total=total,
+        page=page,
+        limit=limit,
+    )
+    if len(_EXERCISE_LIST_CACHE) > 200:
+        _EXERCISE_LIST_CACHE.clear()
+    _EXERCISE_LIST_CACHE[cache_key] = (now, result)
+    return result
 
 
 @router.get("/exercises/{exercise_id}", response_model=schemas.ExerciseDetailOut)

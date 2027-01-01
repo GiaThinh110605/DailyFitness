@@ -41,6 +41,8 @@ async def lifespan(_app: FastAPI):
                           ADD COLUMN IF NOT EXISTS role VARCHAR(20) NOT NULL DEFAULT 'USER',
                           ADD COLUMN IF NOT EXISTS plan_tier VARCHAR(20) NOT NULL DEFAULT 'FREE',
                           ADD COLUMN IF NOT EXISTS is_locked BOOLEAN NOT NULL DEFAULT FALSE;
+                        ALTER TABLE exercises
+                          ADD COLUMN IF NOT EXISTS name_vi VARCHAR(200);
                         """
                     )
                 )

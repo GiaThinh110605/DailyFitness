@@ -233,9 +233,11 @@ export default function ExercisesPage() {
                   </button>
                 </div>
                 <Link href={`/exercises/${ex.id}`} className="p-3 flex-1">
-                  <p className="font-bold text-xs leading-snug line-clamp-2">{ex.name}</p>
+                  <p className="font-bold text-xs leading-snug line-clamp-2">
+                    {lang === "vi" ? ex.name_vi || ex.name : ex.name}
+                  </p>
                   <p className="text-[11px] text-[var(--on-surface-variant)] mt-1">
-                    {ex.primary_muscles?.[0] || trTerm(ex.exercise_type)} • {trTerm(ex.difficulty)}
+                    {trTerm(ex.primary_muscles?.[0] || ex.exercise_type)} • {trTerm(ex.difficulty)}
                   </p>
                 </Link>
               </div>

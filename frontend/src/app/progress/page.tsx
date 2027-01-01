@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Award, Camera, Check, FlipHorizontal2, Lock, Pencil, Plus, Ruler, ShieldCheck, Trash2, Upload, X } from "lucide-react";
+import { Award, Camera, Check, FlipHorizontal2, Lock, Pencil, Plus, Ruler, ShieldCheck, SwitchCamera, Trash2, Upload, X } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { ConfirmModal } from "@/components/ConfirmModal";
 import { EmptyState, ErrorState, LoadingState } from "@/components/StateViews";
@@ -30,6 +30,7 @@ export default function ProgressPage() {
   // Weight modal
   const [modalOpen, setModalOpen] = useState(false);
   const [cameraMode, setCameraMode] = useState<"scale" | "body" | null>(null);
+  const [facingMode, setFacingMode] = useState<"user" | "environment">("environment");
   const [cameraError, setCameraError] = useState<string | null>(null);
   const [mirrored, setMirrored] = useState(true);
   const camVideoRef = useRef<HTMLVideoElement | null>(null);
@@ -94,7 +95,7 @@ export default function ProgressPage() {
     setCameraError(null);
     navigator.mediaDevices
       .getUserMedia({
-        video: { facingMode: cameraMode === "body" ? "user" : "environment" },
+        video: { facingMode },
         audio: false,
       })
       .then((s) => {
@@ -115,7 +116,7 @@ export default function ProgressPage() {
       cancelled = true;
       stream?.getTracks().forEach((t) => t.stop());
     };
-  }, [cameraMode]);
+  }, [cameraMode, facingMode]);
 
   function captureFromCamera() {
     const video = camVideoRef.current;
@@ -406,6 +407,7 @@ export default function ProgressPage() {
             type="button"
             onClick={() => {
               setMirrored(false);
+              setFacingMode("environment");
               setCameraMode("scale");
             }}
             aria-label="Chụp ảnh cân OCR"
@@ -718,6 +720,7 @@ export default function ProgressPage() {
                   type="button"
                   onClick={() => {
                     setMirrored(true);
+                    setFacingMode("user");
                     setCameraMode("body");
                   }}
                   className="px-4 py-2 rounded-full bg-[var(--fresh-lime)] text-[var(--on-lime-container)] text-xs font-bold shrink-0"
@@ -983,6 +986,7 @@ export default function ProgressPage() {
                   type="button"
                   onClick={() => {
                     setMirrored(true);
+                    setFacingMode("user");
                     setCameraMode("body");
                   }}
                   className="px-3.5 py-1.5 rounded-full bg-[var(--primary)] text-white text-xs font-semibold inline-flex items-center gap-1"
@@ -1118,6 +1122,20 @@ export default function ProgressPage() {
                 )}
               </h3>
               <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    const next = facingMode === "user" ? "environment" : "user";
+                    setFacingMode(next);
+                    setMirrored(next === "user");
+                  }}
+                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full bg-[var(--surface-low)] text-xs font-semibold"
+                  aria-label="Đổi camera trước/sau"
+                  title="Đổi camera trước/sau"
+                >
+                  <SwitchCamera className="w-4 h-4" />
+                  <span>{facingMode === "user" ? "Trước" : "Sau"}</span>
+                </button>
                 <button
                   type="button"
                   onClick={() => setMirrored((m) => !m)}

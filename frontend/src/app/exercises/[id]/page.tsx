@@ -84,7 +84,9 @@ export default function ExerciseDetailPage({ params }: { params: Promise<{ id: s
 
           <div className="rounded-2xl bg-[var(--surface-lowest)] border border-[var(--outline-variant)] p-4 space-y-3">
             <div className="flex items-center justify-between gap-2">
-              <h2 className="text-lg font-bold">{detail.name}</h2>
+              <h2 className="text-lg font-bold">
+                {lang === "vi" ? detail.name_vi || detail.name : detail.name}
+              </h2>
               <span className="px-2.5 py-0.5 rounded-full bg-[var(--fresh-lime)] text-[var(--on-lime-container)] text-xs font-bold">
                 {trTerm(detail.difficulty)}
               </span>

@@ -41,6 +41,7 @@ export interface HomeSummary {
 export interface ExerciseSummary {
   id: string;
   name: string;
+  name_vi?: string | null;
   description: string | null;
   difficulty: string;
   exercise_type: string;

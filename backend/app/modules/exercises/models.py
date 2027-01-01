@@ -24,6 +24,7 @@ class Exercise(Base):
 
     id = Column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)
     name = Column(String(150), nullable=False, index=True)
+    name_vi = Column(String(200), nullable=True, index=True)
     description = Column(Text, nullable=True)
     difficulty = Column(String(30), nullable=False, default="BEGINNER")
     exercise_type = Column(String(50), nullable=False, default="STRENGTH")

@@ -34,6 +34,7 @@ class ExerciseSummaryOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
     id: UUID
     name: str
+    name_vi: Optional[str] = None
     description: Optional[str] = None
     difficulty: str
     exercise_type: str

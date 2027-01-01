@@ -2,7 +2,8 @@ from typing import Optional
 from uuid import UUID
 import httpx
 from fastapi import HTTPException, status
-from sqlalchemy.orm import Session
+from sqlalchemy import or_
+from sqlalchemy.orm import Session, joinedload, selectinload
 from app.modules.exercises.models import (
     Equipment,
     Exercise,
@@ -26,7 +27,7 @@ def list_exercises(
     query = db.query(Exercise).filter(Exercise.is_active.is_(True))
 
     if q:
-        query = query.filter(Exercise.name.ilike(f"%{q}%"))
+        query = query.filter(or_(Exercise.name.ilike(f"%{q}%"), Exercise.name_vi.ilike(f"%{q}%")))
     if difficulty:
         query = query.filter(Exercise.difficulty == difficulty.upper())
     if exercise_type:
@@ -37,7 +38,17 @@ def list_exercises(
         query = query.join(ExerciseEquipment).join(Equipment).filter(Equipment.name.ilike(f"%{equipment}%"))
 
     total = query.count()
-    items = query.offset((page - 1) * limit).limit(limit).all()
+    items = (
+        query.order_by(Exercise.name.asc())
+        .options(
+            selectinload(Exercise.media),
+            selectinload(Exercise.equipment_links).joinedload(ExerciseEquipment.equipment),
+            selectinload(Exercise.muscle_links).joinedload(ExerciseMuscle.muscle),
+        )
+        .offset((page - 1) * limit)
+        .limit(limit)
+        .all()
+    )
     return items, total
 
 

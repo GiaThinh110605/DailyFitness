@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import useSWR, { mutate } from "swr";
 import { Clock, GripVertical, Minus, Play, Plus, Search, X } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
+import { useAppSettings } from "@/components/AppSettingsProvider";
 import { ExerciseAnimation } from "@/components/ExerciseAnimation";
 import { ErrorState, LoadingState } from "@/components/StateViews";
 import { apiFetch } from "@/lib/api";
@@ -24,6 +25,7 @@ const BAR_COLORS = ["bg-[var(--forest-green)]", "bg-[var(--fresh-lime)]", "bg-[#
 
 export default function WorkoutBuilderPage() {
   const router = useRouter();
+  const { lang, trTerm } = useAppSettings();
   const [name, setName] = useState("Buổi tập mới");
   const [goalTag, setGoalTag] = useState<string>("Tăng cơ");
   const [search, setSearch] = useState("");
@@ -33,11 +35,16 @@ export default function WorkoutBuilderPage() {
   const [error, setError] = useState<string | null>(null);
   const initializedAddRef = useRef(false);
 
+  const catalogKey = search.trim()
+    ? `/exercises?q=${encodeURIComponent(search.trim())}&limit=100`
+    : "/exercises?limit=100";
+
   const {
     data: exData,
     error: fetchError,
     isLoading,
-  } = useSWR<ExerciseListResponse>("/exercises?limit=100");
+    isValidating,
+  } = useSWR<ExerciseListResponse>(catalogKey);
   const catalog = exData?.items ?? [];
   const loading = isLoading && catalog.length === 0;
   useEffect(() => {
@@ -210,9 +217,11 @@ export default function WorkoutBuilderPage() {
     }
   }
 
-  const filteredCatalog = catalog.filter((ex) =>
-    ex.name.toLowerCase().includes(search.trim().toLowerCase())
-  );
+  const filteredCatalog = catalog.filter((ex) => {
+    const q = search.trim().toLowerCase();
+    if (!q) return true;
+    return ex.name.toLowerCase().includes(q) || (ex.name_vi || "").toLowerCase().includes(q);
+  });
 
   return (
     <AppShell
@@ -302,7 +311,9 @@ export default function WorkoutBuilderPage() {
                   <ExerciseAnimation media={item.exercise.media || []} alt={item.exercise.name} className="w-12 h-12" />
                 </div>
                 <div className="min-w-0 flex-1">
-                  <p className="font-bold text-sm truncate">{item.exercise.name}</p>
+                  <p className="font-bold text-sm truncate">
+                    {lang === "vi" ? item.exercise.name_vi || item.exercise.name : item.exercise.name}
+                  </p>
                   <p className="text-xs text-[var(--on-surface-variant)] truncate">
                     {item.exercise.primary_muscles?.[0] || item.exercise.exercise_type}
                     {item.exercise.equipment_names?.[0] ? ` • ${item.exercise.equipment_names[0]}` : ""}
@@ -406,25 +417,33 @@ export default function WorkoutBuilderPage() {
               />
             </div>
             <div className="overflow-y-auto space-y-2 flex-1">
-              {filteredCatalog.map((ex) => (
-                <button
-                  key={ex.id}
-                  type="button"
-                  onClick={() => addExercise(ex)}
-                  className="w-full text-left rounded-xl bg-[var(--surface-low)] p-2.5 flex items-center gap-3 hover:bg-[var(--primary-container)]/40"
-                >
-                  <div className="w-10 h-10 rounded-lg overflow-hidden shrink-0">
-                    <ExerciseAnimation media={ex.media || []} alt={ex.name} className="w-10 h-10" />
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <p className="font-bold text-xs truncate">{ex.name}</p>
-                    <p className="text-[11px] text-[var(--on-surface-variant)]">
-                      {ex.primary_muscles?.[0] || ex.exercise_type} • {ex.difficulty}
-                    </p>
-                  </div>
-                  <Plus className="w-4 h-4 text-[var(--primary)] shrink-0" />
-                </button>
-              ))}
+              {filteredCatalog.length === 0 ? (
+                <p className="text-center text-xs text-[var(--on-surface-variant)] py-6">
+                  {isValidating ? "Đang tìm bài tập..." : "Không tìm thấy bài tập phù hợp."}
+                </p>
+              ) : (
+                filteredCatalog.map((ex) => (
+                  <button
+                    key={ex.id}
+                    type="button"
+                    onClick={() => addExercise(ex)}
+                    className="w-full text-left rounded-xl bg-[var(--surface-low)] p-2.5 flex items-center gap-3 hover:bg-[var(--primary-container)]/40"
+                  >
+                    <div className="w-10 h-10 rounded-lg overflow-hidden shrink-0">
+                      <ExerciseAnimation media={ex.media || []} alt={ex.name} className="w-10 h-10" />
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <p className="font-bold text-xs truncate">
+                        {lang === "vi" ? ex.name_vi || ex.name : ex.name}
+                      </p>
+                      <p className="text-[11px] text-[var(--on-surface-variant)]">
+                        {trTerm(ex.primary_muscles?.[0] || ex.exercise_type)} • {trTerm(ex.difficulty)}
+                      </p>
+                    </div>
+                    <Plus className="w-4 h-4 text-[var(--primary)] shrink-0" />
+                  </button>
+                ))
+              )}
             </div>
           </div>
         </div>

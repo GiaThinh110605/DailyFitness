@@ -46,11 +46,11 @@ function getMonthRange(anchor: Date): { from: string; to: string; label: string;
 
 export default function WorkoutsHubPage() {
   const router = useRouter();
-  const [tab, setTab] = useState<"mine" | "templates" | "history">("mine");
+  const [tab, setTab] = useState<"mine" | "templates">("mine");
   const [scheduleMode, setScheduleMode] = useState<"week" | "month">("week");
   const [anchorDate, setAnchorDate] = useState<Date>(() => new Date());
   const [actionError, setActionError] = useState<string | null>(null);
-  const [confirmDelete, setConfirmDelete] = useState<{ type: "plan" | "session"; id: string; label: string } | null>(null);
+  const [confirmDelete, setConfirmDelete] = useState<{ id: string; label: string } | null>(null);
 
   const todayIso = useMemo(() => toIsoDate(new Date()), []);
   const scheduleRange = useMemo(
@@ -65,12 +65,6 @@ export default function WorkoutsHubPage() {
     isLoading: plansLoading,
     mutate: mutatePlans,
   } = useSWR<WorkoutPlan[]>(`/workout-plans?scope=${scope}`);
-  const {
-    data: sessions = [],
-    error: sessionsErr,
-    isLoading: sessionsLoading,
-    mutate: mutateSessions,
-  } = useSWR<WorkoutSession[]>("/workout-sessions?limit=20");
   const anchorYear = anchorDate.getFullYear();
   const { data: schedule = null, mutate: mutateSchedule } = useSWR<WorkoutScheduleResponse>(
     `/workout-schedule?from=${scheduleRange.from}&to=${scheduleRange.to}`
@@ -79,16 +73,12 @@ export default function WorkoutsHubPage() {
     `/workout-schedule?from=${anchorYear}-01-01&to=${anchorYear}-12-31`
   );
 
-  const loading = (plansLoading && plans.length === 0) || (sessionsLoading && sessions.length === 0);
-  const error =
-    actionError ||
-    (plansErr instanceof Error ? plansErr.message : null) ||
-    (sessionsErr instanceof Error ? sessionsErr.message : null);
+  const loading = plansLoading && plans.length === 0;
+  const error = actionError || (plansErr instanceof Error ? plansErr.message : null);
 
   function loadData() {
     setActionError(null);
     void mutatePlans();
-    void mutateSessions();
     void mutateSchedule();
     void mutateYearSchedule();
   }
@@ -102,18 +92,6 @@ export default function WorkoutsHubPage() {
       );
     } catch (err) {
       setActionError(err instanceof Error ? err.message : "Không thể xóa kế hoạch");
-    }
-  }
-
-  async function handleDeleteSession(id: string) {
-    try {
-      await apiFetch(`/workout-sessions/${id}`, { method: "DELETE" });
-      await mutateSessions(
-        sessions.filter((s) => s.id !== id),
-        { revalidate: false }
-      );
-    } catch (err) {
-      setActionError(err instanceof Error ? err.message : "Không thể xóa buổi tập");
     }
   }
 
@@ -230,7 +208,7 @@ export default function WorkoutsHubPage() {
             </span>
             <button
               type="button"
-              onClick={() => setTab("history")}
+              onClick={() => setScheduleMode("month")}
               title={`Tổng số ngày đã tập trong năm ${anchorYear}`}
               className="px-2.5 py-0.5 rounded-full bg-[var(--surface-low)] hover:bg-[var(--surface-high)] border border-[var(--outline-variant)] text-[var(--on-surface)] text-xs font-bold font-mono-num transition-colors"
             >
@@ -334,12 +312,11 @@ export default function WorkoutsHubPage() {
       </div>
 
       {/* Tabs */}
-      <div className="grid grid-cols-3 bg-[var(--surface-low)] p-1 rounded-full mb-4 text-xs font-semibold">
+      <div className="grid grid-cols-2 bg-[var(--surface-low)] p-1 rounded-full mb-4 text-xs font-semibold">
         {(
           [
             { key: "mine", label: "Kế hoạch" },
             { key: "templates", label: "Mẫu gợi ý" },
-            { key: "history", label: "Lịch sử" },
           ] as const
         ).map((t) => (
           <button
@@ -358,7 +335,7 @@ export default function WorkoutsHubPage() {
       {loading && <LoadingState />}
       {error && <ErrorState message={error} onRetry={loadData} />}
 
-      {!loading && !error && tab !== "history" && (
+      {!loading && !error && (
         <div className="space-y-3">
           {plans.length === 0 ? (
             <EmptyState
@@ -386,7 +363,7 @@ export default function WorkoutsHubPage() {
                   {tab === "mine" && (
                     <button
                       type="button"
-                      onClick={() => setConfirmDelete({ type: "plan", id: plan.id, label: plan.name })}
+                      onClick={() => setConfirmDelete({ id: plan.id, label: plan.name })}
                       className="p-2 rounded-full text-[var(--error)] hover:bg-[var(--error-container)]/40"
                       aria-label="Xóa kế hoạch"
                     >
@@ -401,46 +378,6 @@ export default function WorkoutsHubPage() {
                 >
                   <Play className="w-3.5 h-3.5" /> Tập ngay
                 </button>
-              </div>
-            ))
-          )}
-        </div>
-      )}
-
-      {!loading && !error && tab === "history" && (
-        <div className="space-y-2.5">
-          {sessions.length === 0 ? (
-            <EmptyState
-              title="Chưa có lịch sử buổi tập"
-              description="Bắt đầu một buổi tập để theo dõi hiệp, mức tạ và Camera Coach."
-            />
-          ) : (
-            sessions.map((s) => (
-              <div
-                key={s.id}
-                className="rounded-2xl bg-[var(--surface-lowest)] border border-[var(--outline-variant)] p-4 flex items-center justify-between gap-2"
-              >
-                <Link href={`/workouts/active/${s.id}`} className="min-w-0 flex-1">
-                  <p className="font-bold text-sm truncate">{s.notes || "Buổi tập"}</p>
-                  <p className="text-xs text-[var(--on-surface-variant)] mt-0.5">
-                    {new Date(s.started_at).toLocaleDateString("vi-VN")} • {s.exercises.length} bài
-                  </p>
-                </Link>
-                <div className="flex items-center gap-1.5 shrink-0">
-                  <span className="px-2.5 py-1 rounded-full bg-[var(--primary-container)] text-[var(--on-primary-container)] text-xs font-semibold">
-                    {s.status}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setConfirmDelete({ type: "session", id: s.id, label: s.notes || "Buổi tập" })
-                    }
-                    aria-label="Xóa buổi tập"
-                    className="p-2 rounded-full text-[var(--error)] hover:bg-[var(--error-container)]/40"
-                  >
-                    <Trash2 className="w-4 h-4" />
-                  </button>
-                </div>
               </div>
             ))
           )}
@@ -462,11 +399,7 @@ export default function WorkoutsHubPage() {
           if (!confirmDelete) return;
           const target = confirmDelete;
           setConfirmDelete(null);
-          if (target.type === "plan") {
-            await handleDeletePlan(target.id);
-          } else {
-            await handleDeleteSession(target.id);
-          }
+          await handleDeletePlan(target.id);
         }}
       />
     </AppShell>

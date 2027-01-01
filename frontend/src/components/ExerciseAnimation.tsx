@@ -19,6 +19,12 @@ export function ExerciseAnimation({
   className?: string;
 }) {
   const [frameIndex, setFrameIndex] = useState(0);
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    setFailed(false);
+    setFrameIndex(0);
+  }, [media]);
 
   useEffect(() => {
     if (media.length <= 1) return;
@@ -28,7 +34,7 @@ export function ExerciseAnimation({
     return () => clearInterval(timer);
   }, [media.length]);
 
-  if (!media || media.length === 0) {
+  if (!media || media.length === 0 || failed) {
     return (
       <div
         className={`${className} bg-[var(--surface-high)]/60 flex items-center justify-center text-[var(--forest-green)]`}
@@ -46,6 +52,8 @@ export function ExerciseAnimation({
         src={media[frameIndex]?.storage_path || media[0].storage_path}
         alt={alt}
         loading="lazy"
+        referrerPolicy="no-referrer"
+        onError={() => setFailed(true)}
         className="w-full h-full object-cover transition-opacity duration-300"
       />
     </div>

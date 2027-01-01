@@ -1,4 +1,5 @@
 import { mutate } from "swr";
+import { supabase } from "@/lib/supabase";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000/api/v1";
 const TOKEN_KEY = "df_access_token";
@@ -17,6 +18,8 @@ export function setToken(token: string) {
 export function clearToken() {
   if (typeof window !== "undefined") {
     localStorage.removeItem(TOKEN_KEY);
+    sessionStorage.removeItem("df_swr_cache");
+    void supabase?.auth.signOut();
     void mutate(() => true, undefined, { revalidate: false });
   }
 }

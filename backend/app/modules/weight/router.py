@@ -1,9 +1,10 @@
+from datetime import datetime, timezone
 from uuid import UUID
 from fastapi import APIRouter, HTTPException, Query, status
 from app.core.deps import CurrentUserDep, DbDep
 from app.modules.users.service import get_or_create_profile
 from app.modules.weight import schemas, service
-from app.modules.weight.models import BodyProgressPhoto
+from app.modules.weight.models import BodyMeasurement, BodyProgressPhoto
 
 router = APIRouter(tags=["Body Progress"])
 
@@ -69,4 +70,46 @@ def delete_body_photo(photo_id: UUID, db: DbDep, user_id: CurrentUserDep):
     if not photo:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Photo not found")
     db.delete(photo)
+    db.commit()
+
+
+@router.get("/body-measurements", response_model=list[schemas.BodyMeasurementOut])
+def list_body_measurements(db: DbDep, user_id: CurrentUserDep):
+    return (
+        db.query(BodyMeasurement)
+        .filter(BodyMeasurement.user_id == user_id)
+        .order_by(BodyMeasurement.measured_at.desc())
+        .all()
+    )
+
+
+@router.post("/body-measurements", response_model=schemas.BodyMeasurementOut, status_code=status.HTTP_201_CREATED)
+def create_body_measurement(payload: schemas.BodyMeasurementCreate, db: DbDep, user_id: CurrentUserDep):
+    get_or_create_profile(db, user_id)
+    item = BodyMeasurement(
+        user_id=user_id,
+        waist_cm=payload.waist_cm,
+        chest_cm=payload.chest_cm,
+        arm_cm=payload.arm_cm,
+        thigh_cm=payload.thigh_cm,
+        hip_cm=payload.hip_cm,
+        note=payload.note,
+        measured_at=payload.measured_at or datetime.now(timezone.utc),
+    )
+    db.add(item)
+    db.commit()
+    db.refresh(item)
+    return item
+
+
+@router.delete("/body-measurements/{measurement_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_body_measurement(measurement_id: UUID, db: DbDep, user_id: CurrentUserDep):
+    item = (
+        db.query(BodyMeasurement)
+        .filter(BodyMeasurement.id == measurement_id, BodyMeasurement.user_id == user_id)
+        .first()
+    )
+    if not item:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Body measurement not found")
+    db.delete(item)
     db.commit()

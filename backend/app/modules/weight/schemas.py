@@ -1,7 +1,7 @@
 from datetime import datetime
 from typing import Optional
 from uuid import UUID
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 
 class WeightCreate(BaseModel):
@@ -44,3 +44,34 @@ class BodyPhotoOut(BaseModel):
     view_type: str
     caption: Optional[str] = None
     captured_at: datetime
+
+
+class BodyMeasurementCreate(BaseModel):
+    waist_cm: Optional[float] = Field(default=None, gt=20, lt=300)
+    chest_cm: Optional[float] = Field(default=None, gt=20, lt=300)
+    arm_cm: Optional[float] = Field(default=None, gt=10, lt=150)
+    thigh_cm: Optional[float] = Field(default=None, gt=15, lt=200)
+    hip_cm: Optional[float] = Field(default=None, gt=20, lt=300)
+    note: Optional[str] = Field(default=None, max_length=200)
+    measured_at: Optional[datetime] = None
+
+    @model_validator(mode="after")
+    def require_at_least_one(self):
+        if all(
+            v is None
+            for v in (self.waist_cm, self.chest_cm, self.arm_cm, self.thigh_cm, self.hip_cm)
+        ):
+            raise ValueError("Cần nhập ít nhất 1 chỉ số vòng đo cơ thể")
+        return self
+
+
+class BodyMeasurementOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: UUID
+    waist_cm: Optional[float] = None
+    chest_cm: Optional[float] = None
+    arm_cm: Optional[float] = None
+    thigh_cm: Optional[float] = None
+    hip_cm: Optional[float] = None
+    note: Optional[str] = None
+    measured_at: datetime

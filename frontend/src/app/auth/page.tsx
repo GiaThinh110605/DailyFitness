@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Eye, EyeOff, Lock, Mail, Zap } from "lucide-react";
 import { setToken } from "@/lib/api";
@@ -17,6 +17,33 @@ export default function AuthPage() {
   const [error, setError] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    if (!supabase) return;
+    let active = true;
+    const client = supabase;
+
+    const handleSession = (accessToken: string | undefined) => {
+      if (!active || !accessToken) return;
+      setToken(accessToken);
+      router.replace("/");
+    };
+
+    void client.auth.getSession().then(({ data }) => {
+      handleSession(data.session?.access_token);
+    });
+
+    const {
+      data: { subscription },
+    } = client.auth.onAuthStateChange((_event, session) => {
+      handleSession(session?.access_token);
+    });
+
+    return () => {
+      active = false;
+      subscription.unsubscribe();
+    };
+  }, [router]);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -60,7 +87,12 @@ export default function AuthPage() {
       setError("Google OAuth cần cấu hình NEXT_PUBLIC_SUPABASE_URL và NEXT_PUBLIC_SUPABASE_ANON_KEY trong .env.local.");
       return;
     }
-    const { error: oauthErr } = await supabase.auth.signInWithOAuth({ provider: "google" });
+    const { error: oauthErr } = await supabase.auth.signInWithOAuth({
+      provider: "google",
+      options: {
+        redirectTo: `${window.location.origin}/auth`,
+      },
+    });
     if (oauthErr) setError(oauthErr.message);
   }
 

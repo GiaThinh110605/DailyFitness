@@ -1,12 +1,12 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Award, Camera, Check, FlipHorizontal2, Lock, Pencil, Plus, ShieldCheck, Trash2, Upload, X } from "lucide-react";
+import { Award, Camera, Check, FlipHorizontal2, Lock, Pencil, Plus, Ruler, ShieldCheck, Trash2, Upload, X } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { ConfirmModal } from "@/components/ConfirmModal";
 import { EmptyState, ErrorState, LoadingState } from "@/components/StateViews";
 import { apiFetch } from "@/lib/api";
-import type { BodyPhoto, FitnessGoal, HomeSummary, MealPlan, WeightListResponse, WeightRecord } from "@/lib/types";
+import type { BodyMeasurement, BodyPhoto, FitnessGoal, HomeSummary, MealPlan, WeightListResponse, WeightRecord } from "@/lib/types";
 
 type ProgressTab = "overview" | "measurements" | "photos" | "achievements";
 
@@ -15,6 +15,14 @@ export default function ProgressPage() {
   const [records, setRecords] = useState<WeightRecord[]>([]);
   const [latest, setLatest] = useState<WeightRecord | null>(null);
   const [photos, setPhotos] = useState<BodyPhoto[]>([]);
+  const [measurements, setMeasurements] = useState<BodyMeasurement[]>([]);
+  const [waistInput, setWaistInput] = useState("");
+  const [chestInput, setChestInput] = useState("");
+  const [armInput, setArmInput] = useState("");
+  const [thighInput, setThighInput] = useState("");
+  const [hipInput, setHipInput] = useState("");
+  const [measureNote, setMeasureNote] = useState("");
+  const [savingMeasure, setSavingMeasure] = useState(false);
   const [mealPlans, setMealPlans] = useState<MealPlan[]>([]);
   const [activeGoal, setActiveGoal] = useState<FitnessGoal | null>(null);
   const [completedWorkouts, setCompletedWorkouts] = useState<number>(0);
@@ -40,7 +48,7 @@ export default function ProgressPage() {
   const [editWeight, setEditWeight] = useState("");
   const [editingGoal, setEditingGoal] = useState(false);
   const [goalInput, setGoalInput] = useState("");
-  const [confirmDelete, setConfirmDelete] = useState<{ type: "weight" | "photo"; id: string } | null>(null);
+  const [confirmDelete, setConfirmDelete] = useState<{ type: "weight" | "photo" | "measurement"; id: string } | null>(null);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -49,9 +57,10 @@ export default function ProgressPage() {
     setLoading(true);
     setError(null);
     try {
-      const [wRes, pRes, goalsRes, homeRes, mpRes] = await Promise.all([
+      const [wRes, pRes, mRes, goalsRes, homeRes, mpRes] = await Promise.all([
         apiFetch<WeightListResponse>("/weight-records?limit=30"),
         apiFetch<BodyPhoto[]>("/body-progress-photos"),
+        apiFetch<BodyMeasurement[]>("/body-measurements"),
         apiFetch<FitnessGoal[]>("/fitness-goals"),
         apiFetch<HomeSummary>("/home/summary"),
         apiFetch<MealPlan[]>("/meal-plans?limit=5"),
@@ -59,6 +68,7 @@ export default function ProgressPage() {
       setRecords(wRes.items);
       setLatest(wRes.latest_weight);
       setPhotos(pRes);
+      setMeasurements(mRes);
       setMealPlans(mpRes);
       setActiveGoal(goalsRes.find((g) => g.is_active) || null);
       setCompletedWorkouts(homeRes.workouts_completed_count);
@@ -276,6 +286,56 @@ export default function ProgressPage() {
       await loadData();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Không thể xóa bản ghi");
+    }
+  }
+
+  async function handleSaveMeasurement(e: React.FormEvent) {
+    e.preventDefault();
+    const payload = {
+      waist_cm: waistInput ? Number(waistInput) : undefined,
+      chest_cm: chestInput ? Number(chestInput) : undefined,
+      arm_cm: armInput ? Number(armInput) : undefined,
+      thigh_cm: thighInput ? Number(thighInput) : undefined,
+      hip_cm: hipInput ? Number(hipInput) : undefined,
+      note: measureNote.trim() || undefined,
+    };
+    if (
+      payload.waist_cm === undefined &&
+      payload.chest_cm === undefined &&
+      payload.arm_cm === undefined &&
+      payload.thigh_cm === undefined &&
+      payload.hip_cm === undefined
+    ) {
+      setError("Vui lòng nhập ít nhất 1 chỉ số vòng đo");
+      return;
+    }
+    setSavingMeasure(true);
+    setError(null);
+    try {
+      await apiFetch("/body-measurements", {
+        method: "POST",
+        body: JSON.stringify(payload),
+      });
+      setWaistInput("");
+      setChestInput("");
+      setArmInput("");
+      setThighInput("");
+      setHipInput("");
+      setMeasureNote("");
+      await loadData();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Không thể lưu số đo cơ thể");
+    } finally {
+      setSavingMeasure(false);
+    }
+  }
+
+  async function handleDeleteMeasurement(id: string) {
+    try {
+      await apiFetch(`/body-measurements/${id}`, { method: "DELETE" });
+      await loadData();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Không thể xóa số đo");
     }
   }
 
@@ -746,10 +806,171 @@ export default function ProgressPage() {
           )}
 
           {tab === "measurements" && (
-            <EmptyState
-              title="Số đo cơ thể (Giai đoạn P1)"
-              description="Theo dõi vòng eo, ngực, bắp tay, đùi sẽ kết nối với endpoint /api/v1/body-measurements khi bật P1."
-            />
+            <div className="space-y-4">
+              {/* Latest summary */}
+              {measurements.length > 0 && (
+                <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
+                  {(
+                    [
+                      { key: "waist_cm", label: "Vòng eo" },
+                      { key: "chest_cm", label: "Vòng ngực" },
+                      { key: "arm_cm", label: "Bắp tay" },
+                      { key: "thigh_cm", label: "Vòng đùi" },
+                      { key: "hip_cm", label: "Vòng mông" },
+                    ] as const
+                  ).map((m) => {
+                    const latestVal = measurements[0]?.[m.key] ?? null;
+                    const prevVal = measurements[1]?.[m.key] ?? null;
+                    const diff =
+                      latestVal != null && prevVal != null
+                        ? Math.round((latestVal - prevVal) * 10) / 10
+                        : null;
+                    return (
+                      <div
+                        key={m.key}
+                        className="rounded-2xl bg-[var(--surface-lowest)] border border-[var(--outline-variant)] p-3"
+                      >
+                        <p className="text-[11px] text-[var(--on-surface-variant)]">{m.label}</p>
+                        <p className="text-lg font-extrabold font-mono-num mt-0.5">
+                          {latestVal != null ? `${latestVal} cm` : "--"}
+                        </p>
+                        {diff !== null && (
+                          <p
+                            className={`text-[11px] font-mono-num ${
+                              diff === 0
+                                ? "text-[var(--outline)]"
+                                : diff < 0
+                                  ? "text-[var(--forest-green)]"
+                                  : "text-[var(--amber-600)]"
+                            }`}
+                          >
+                            {diff > 0 ? `+${diff}` : diff} cm
+                          </p>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+
+              {/* Log measurement form */}
+              <form
+                onSubmit={handleSaveMeasurement}
+                className="rounded-2xl bg-[var(--surface-lowest)] border border-[var(--outline-variant)] p-4 space-y-3"
+              >
+                <div className="flex items-center gap-2">
+                  <Ruler className="w-4 h-4 text-[var(--primary)]" />
+                  <h3 className="font-bold text-sm">Ghi số đo cơ thể (cm)</h3>
+                </div>
+                <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
+                  <input
+                    type="number"
+                    step="0.1"
+                    min="20"
+                    max="300"
+                    value={waistInput}
+                    onChange={(e) => setWaistInput(e.target.value)}
+                    placeholder="Eo (cm)"
+                    className="w-full px-3 py-2 rounded-xl bg-[var(--surface-low)] text-sm font-mono-num"
+                  />
+                  <input
+                    type="number"
+                    step="0.1"
+                    min="20"
+                    max="300"
+                    value={chestInput}
+                    onChange={(e) => setChestInput(e.target.value)}
+                    placeholder="Ngực (cm)"
+                    className="w-full px-3 py-2 rounded-xl bg-[var(--surface-low)] text-sm font-mono-num"
+                  />
+                  <input
+                    type="number"
+                    step="0.1"
+                    min="10"
+                    max="150"
+                    value={armInput}
+                    onChange={(e) => setArmInput(e.target.value)}
+                    placeholder="Bắp tay (cm)"
+                    className="w-full px-3 py-2 rounded-xl bg-[var(--surface-low)] text-sm font-mono-num"
+                  />
+                  <input
+                    type="number"
+                    step="0.1"
+                    min="15"
+                    max="200"
+                    value={thighInput}
+                    onChange={(e) => setThighInput(e.target.value)}
+                    placeholder="Đùi (cm)"
+                    className="w-full px-3 py-2 rounded-xl bg-[var(--surface-low)] text-sm font-mono-num"
+                  />
+                  <input
+                    type="number"
+                    step="0.1"
+                    min="20"
+                    max="300"
+                    value={hipInput}
+                    onChange={(e) => setHipInput(e.target.value)}
+                    placeholder="Mông (cm)"
+                    className="w-full px-3 py-2 rounded-xl bg-[var(--surface-low)] text-sm font-mono-num"
+                  />
+                </div>
+                <div className="flex flex-col sm:flex-row gap-2">
+                  <input
+                    type="text"
+                    value={measureNote}
+                    onChange={(e) => setMeasureNote(e.target.value)}
+                    placeholder="Ghi chú (vd: đo buổi sáng lúc đói)..."
+                    className="flex-1 px-3 py-2 rounded-xl bg-[var(--surface-low)] text-sm"
+                  />
+                  <button
+                    type="submit"
+                    disabled={savingMeasure}
+                    className="px-5 py-2 rounded-full bg-[var(--primary)] text-white text-sm font-semibold disabled:opacity-50"
+                  >
+                    {savingMeasure ? "Đang lưu..." : "Lưu số đo"}
+                  </button>
+                </div>
+              </form>
+
+              {/* History list */}
+              <div className="space-y-2">
+                {measurements.length === 0 ? (
+                  <EmptyState
+                    title="Chưa có số đo nào"
+                    description="Nhập vòng eo, ngực, bắp tay, đùi hoặc mông ở trên để bắt đầu theo dõi."
+                  />
+                ) : (
+                  measurements.map((item) => (
+                    <div
+                      key={item.id}
+                      className="rounded-2xl bg-[var(--surface-lowest)] border border-[var(--outline-variant)] p-3.5 flex items-center justify-between gap-3"
+                    >
+                      <div className="space-y-1 min-w-0">
+                        <p className="text-xs text-[var(--outline)] font-mono-num">
+                          {new Date(item.measured_at).toLocaleString("vi-VN")}
+                        </p>
+                        <div className="flex flex-wrap gap-2 text-xs font-semibold font-mono-num">
+                          {item.waist_cm != null && <span className="px-2 py-0.5 rounded-lg bg-[var(--surface-low)]">Eo: {item.waist_cm}cm</span>}
+                          {item.chest_cm != null && <span className="px-2 py-0.5 rounded-lg bg-[var(--surface-low)]">Ngực: {item.chest_cm}cm</span>}
+                          {item.arm_cm != null && <span className="px-2 py-0.5 rounded-lg bg-[var(--surface-low)]">Tay: {item.arm_cm}cm</span>}
+                          {item.thigh_cm != null && <span className="px-2 py-0.5 rounded-lg bg-[var(--surface-low)]">Đùi: {item.thigh_cm}cm</span>}
+                          {item.hip_cm != null && <span className="px-2 py-0.5 rounded-lg bg-[var(--surface-low)]">Mông: {item.hip_cm}cm</span>}
+                        </div>
+                        {item.note && <p className="text-xs text-[var(--on-surface-variant)] truncate">{item.note}</p>}
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setConfirmDelete({ type: "measurement", id: item.id })}
+                        className="p-2 rounded-full text-[var(--error)] hover:bg-[var(--error-container)]/40 shrink-0"
+                        aria-label="Xóa số đo"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </div>
+                  ))
+                )}
+              </div>
+            </div>
           )}
 
           {tab === "photos" && (
@@ -1073,7 +1294,9 @@ export default function ProgressPage() {
         description={
           confirmDelete?.type === "photo"
             ? "Bạn có chắc muốn xóa ảnh tiến trình này?"
-            : "Bạn có chắc muốn xóa bản ghi cân nặng này?"
+            : confirmDelete?.type === "measurement"
+              ? "Bạn có chắc muốn xóa bản ghi số đo này?"
+              : "Bạn có chắc muốn xóa bản ghi cân nặng này?"
         }
         onCancel={() => setConfirmDelete(null)}
         onConfirm={async () => {
@@ -1083,6 +1306,8 @@ export default function ProgressPage() {
           if (target.type === "photo") {
             setSelectedPhoto(null);
             await handleDeleteBodyPhoto(target.id);
+          } else if (target.type === "measurement") {
+            await handleDeleteMeasurement(target.id);
           } else {
             await handleDelete(target.id);
           }

@@ -24,3 +24,17 @@ class BodyProgressPhoto(Base):
     view_type = Column(String(20), nullable=False, default="FRONT")  # FRONT | SIDE | BACK
     caption = Column(Text, nullable=True)
     captured_at = Column(DateTime(timezone=True), nullable=False, default=lambda: datetime.now(timezone.utc))
+
+
+class BodyMeasurement(Base):
+    __tablename__ = "body_measurements"
+
+    id = Column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    user_id = Column(Uuid(as_uuid=True), ForeignKey("profiles.id", ondelete="CASCADE"), nullable=False, index=True)
+    waist_cm = Column(Numeric(5, 2), nullable=True)
+    chest_cm = Column(Numeric(5, 2), nullable=True)
+    arm_cm = Column(Numeric(5, 2), nullable=True)
+    thigh_cm = Column(Numeric(5, 2), nullable=True)
+    hip_cm = Column(Numeric(5, 2), nullable=True)
+    note = Column(Text, nullable=True)
+    measured_at = Column(DateTime(timezone=True), nullable=False, default=lambda: datetime.now(timezone.utc))

@@ -1,7 +1,7 @@
 "use client";
 
 import { createContext, useContext, useEffect, useState } from "react";
-import { SWRConfig } from "swr";
+import { SWRConfig, type Cache } from "swr";
 import { apiFetch } from "@/lib/api";
 import { t, translateTerm, type DictKey, type Lang } from "@/lib/i18n";
 
@@ -17,6 +17,33 @@ interface AppSettingsContextValue {
 }
 
 const AppSettingsContext = createContext<AppSettingsContextValue | null>(null);
+
+const SWR_CACHE_KEY = "df_swr_cache";
+
+function createSwrCacheProvider(): Cache<any> {
+  if (typeof window === "undefined") return new Map();
+  let initial: [string, any][] = [];
+  try {
+    const raw = sessionStorage.getItem(SWR_CACHE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) initial = parsed;
+    }
+  } catch {
+    // ignore malformed cache
+  }
+  const map = new Map<string, any>(initial);
+  const persist = () => {
+    try {
+      if (!localStorage.getItem("df_access_token")) return;
+      sessionStorage.setItem(SWR_CACHE_KEY, JSON.stringify(Array.from(map.entries())));
+    } catch {
+      // ignore storage quota errors
+    }
+  };
+  window.addEventListener("pagehide", persist);
+  return map;
+}
 
 export function AppSettingsProvider({ children }: { children: React.ReactNode }) {
   const [lang, setLang] = useState<Lang>("vi");
@@ -65,8 +92,10 @@ export function AppSettingsProvider({ children }: { children: React.ReactNode })
       <SWRConfig
         value={{
           fetcher: (url: string) => apiFetch(url),
+          provider: createSwrCacheProvider,
+          keepPreviousData: true,
           revalidateOnFocus: false,
-          dedupingInterval: 15000,
+          dedupingInterval: 30000,
           shouldRetryOnError: false,
         }}
       >

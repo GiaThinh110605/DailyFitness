@@ -270,3 +270,14 @@ export interface MealLogItem {
   notes?: string | null;
   logged_at: string;
 }
+
+export interface BodyMeasurement {
+  id: string;
+  waist_cm?: number | null;
+  chest_cm?: number | null;
+  arm_cm?: number | null;
+  thigh_cm?: number | null;
+  hip_cm?: number | null;
+  note?: string | null;
+  measured_at: string;
+}

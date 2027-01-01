@@ -111,6 +111,7 @@ export default function WorkoutsHubPage() {
             exercise_id: e.exercise_id,
             target_sets: e.target_sets,
             target_reps: e.target_reps,
+            rest_seconds: e.rest_seconds,
             sort_order: e.sort_order,
           })),
         }),

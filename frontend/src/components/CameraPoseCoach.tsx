@@ -46,6 +46,69 @@ const POSE_CONNECTIONS: [number, number][] = [
   [23, 25], [25, 27], [24, 26], [26, 28],
 ];
 
+type PoseCategory = "circle" | "shoulder_raise" | "upper_arm" | "core" | "lower_body";
+
+function detectPoseCategory(exerciseName: string): PoseCategory {
+  const lower = exerciseName.toLowerCase();
+  if (lower.includes("circle") || lower.includes("xoay tay")) {
+    return "circle";
+  }
+  if (
+    lower.includes("raise") ||
+    lower.includes("fly") ||
+    lower.includes("jumping jack") ||
+    lower.includes("dang tay")
+  ) {
+    return "shoulder_raise";
+  }
+  if (
+    lower.includes("push") ||
+    lower.includes("curl") ||
+    lower.includes("press") ||
+    lower.includes("pull") ||
+    lower.includes("chin") ||
+    lower.includes("dip") ||
+    lower.includes("row") ||
+    lower.includes("tricep") ||
+    lower.includes("bicep") ||
+    lower.includes("extension") ||
+    lower.includes("hít đất") ||
+    lower.includes("kéo xà")
+  ) {
+    return "upper_arm";
+  }
+  if (
+    lower.includes("sit-up") ||
+    lower.includes("crunch") ||
+    lower.includes("leg raise") ||
+    lower.includes("v-up") ||
+    lower.includes("gập bụng")
+  ) {
+    return "core";
+  }
+  return "lower_body";
+}
+
+function pickBestSide(
+  lm: { x: number; y: number; visibility?: number }[],
+  rightIdx: [number, number, number],
+  leftIdx: [number, number, number]
+) {
+  const rVis = Math.min(
+    lm[rightIdx[0]].visibility ?? 1,
+    lm[rightIdx[1]].visibility ?? 1,
+    lm[rightIdx[2]].visibility ?? 1
+  );
+  const lVis = Math.min(
+    lm[leftIdx[0]].visibility ?? 1,
+    lm[leftIdx[1]].visibility ?? 1,
+    lm[leftIdx[2]].visibility ?? 1
+  );
+  const chosen = rVis >= lVis ? rightIdx : leftIdx;
+  const vis = Math.max(rVis, lVis);
+  return { a: lm[chosen[0]], b: lm[chosen[1]], d: lm[chosen[2]], vis };
+}
+
 export function CameraPoseCoach({
   exerciseName,
   exerciseMedia = [],
@@ -104,6 +167,9 @@ export function CameraPoseCoach({
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     let landmarker: any = null;
     let lastVideoTime = -1;
+    let downFrames = 0;
+    let upFrames = 0;
+    let lastRepTime = 0;
 
     async function init() {
       try {
@@ -162,9 +228,7 @@ export function CameraPoseCoach({
         }
         setStatusMsg("Sẵn sàng nhận diện động tác");
 
-        const lowerName = exerciseName.toLowerCase();
-        const isUpperArm =
-          lowerName.includes("push") || lowerName.includes("curl") || lowerName.includes("press");
+        const category = detectPoseCategory(exerciseName);
 
         const loop = () => {
           if (cancelled || !videoRef.current || !canvasRef.current || !landmarker) return;
@@ -210,16 +274,16 @@ export function CameraPoseCoach({
                   }
                 }
 
-                const [a, b, d] = isUpperArm
-                  ? [lm[12], lm[14], lm[16]]
-                  : lowerName.includes("sit-up") || lowerName.includes("crunch")
-                    ? [lm[12], lm[24], lm[26]]
-                    : [lm[24], lm[26], lm[28]];
+                const { a, b, d, vis } =
+                  category === "circle" || category === "shoulder_raise"
+                    ? pickBestSide(lm, [24, 12, 14], [23, 11, 13])
+                    : category === "upper_arm"
+                      ? pickBestSide(lm, [12, 14, 16], [11, 13, 15])
+                      : category === "core"
+                        ? pickBestSide(lm, [12, 24, 26], [11, 23, 25])
+                        : pickBestSide(lm, [24, 26, 28], [23, 25, 27]);
 
-                const visOk =
-                  (a.visibility ?? 1) > 0.45 &&
-                  (b.visibility ?? 1) > 0.45 &&
-                  (d.visibility ?? 1) > 0.45;
+                const visOk = vis > 0.45;
 
                 if (visOk) {
                   const angle = Math.round(calcAngle(a, b, d));
@@ -227,13 +291,72 @@ export function CameraPoseCoach({
 
                   if (pausedRef.current) {
                     setStatusMsg("Đang nghỉ giữa hiệp...");
+                  } else if (category === "circle") {
+                    // Arm circles: track shoulder angle oscillating across horizontal (~80°-100°)
+                    if (angle > 96 && phaseRef.current === "UP") {
+                      phaseRef.current = "DOWN";
+                      setStatusMsg("Đưa tay vòng xuống để hoàn thành 1 vòng");
+                    } else if (angle < 82 && phaseRef.current === "DOWN") {
+                      phaseRef.current = "UP";
+                      onRepRef.current();
+                      setStatusMsg("Hoàn thành 1 vòng chuẩn!");
+                    }
+                  } else if (category === "shoulder_raise") {
+                    // Shoulder raises / flies / jumping jacks: low (< 40°) -> high (> 80°) -> low
+                    if (angle > 80 && phaseRef.current === "UP") {
+                      phaseRef.current = "DOWN";
+                      setStatusMsg("Đạt độ cao tốt — Hạ tay từ từ!");
+                    } else if (angle < 40 && phaseRef.current === "DOWN") {
+                      phaseRef.current = "UP";
+                      onRepRef.current();
+                      setStatusMsg("Hoàn thành 1 rep chuẩn!");
+                    }
+                  } else if (category === "lower_body") {
+                    // Squat/Lunge: support both side view (angle < 115°) and front view (hip drops near knee)
+                    const shinLen = Math.max(0.05, d.y - b.y);
+                    const hipDropRatio = (b.y - a.y) / shinLen;
+                    const isDeep = angle < 115 || hipDropRatio < 0.58;
+                    const isStanding = angle > 148 && hipDropRatio > 0.72;
+
+                    if (isDeep && phaseRef.current === "UP") {
+                      downFrames += 1;
+                      upFrames = 0;
+                      if (downFrames >= 2) {
+                        phaseRef.current = "DOWN";
+                        downFrames = 0;
+                        setStatusMsg("Đạt độ sâu tốt — Đứng lên!");
+                      }
+                    } else if (isStanding && phaseRef.current === "DOWN") {
+                      upFrames += 1;
+                      downFrames = 0;
+                      const now = Date.now();
+                      if (upFrames >= 2 && now - lastRepTime > 600) {
+                        phaseRef.current = "UP";
+                        upFrames = 0;
+                        lastRepTime = now;
+                        onRepRef.current();
+                        setStatusMsg("Hoàn thành 1 rep chuẩn!");
+                      }
+                    } else if (!isDeep && !isStanding && phaseRef.current === "UP" && hipDropRatio < 0.72) {
+                      const now = Date.now();
+                      if (now - lastFeedbackRef.current > 4000) {
+                        lastFeedbackRef.current = now;
+                        const msg = "Cần hạ hông sâu hơn một chút";
+                        setStatusMsg(msg);
+                        onFeedbackRef.current({ message: msg, confidence: 0.85 });
+                      }
+                    }
                   } else if (angle < 105 && phaseRef.current === "UP") {
                     phaseRef.current = "DOWN";
                     setStatusMsg("Đạt độ sâu tốt — Đẩy/Nâng lên!");
                   } else if (angle > 145 && phaseRef.current === "DOWN") {
-                    phaseRef.current = "UP";
-                    onRepRef.current();
-                    setStatusMsg("Hoàn thành 1 rep chuẩn!");
+                    const now = Date.now();
+                    if (now - lastRepTime > 600) {
+                      phaseRef.current = "UP";
+                      lastRepTime = now;
+                      onRepRef.current();
+                      setStatusMsg("Hoàn thành 1 rep chuẩn!");
+                    }
                   } else if (angle >= 105 && angle <= 130 && phaseRef.current === "UP") {
                     const now = Date.now();
                     if (now - lastFeedbackRef.current > 4000) {

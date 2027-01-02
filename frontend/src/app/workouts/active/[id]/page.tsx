@@ -6,6 +6,7 @@ import { AppShell } from "@/components/AppShell";
 import { CameraPoseCoach } from "@/components/CameraPoseCoach";
 import { ErrorState, LoadingState } from "@/components/StateViews";
 import { apiFetch } from "@/lib/api";
+import { estimateExerciseKcal } from "@/lib/calories";
 import type { ExerciseDetail, WorkoutSession, WorkoutSummary } from "@/lib/types";
 
 type Stage = "prepare" | "setup_cam" | "live_cam" | "log_sets";
@@ -392,25 +393,50 @@ export default function ActiveWorkoutPage({ params }: { params: Promise<{ id: st
 
       {!loading && session && stage === "log_sets" && (
         <div className="space-y-4">
-          {summary && (
-            <div className="rounded-2xl bg-gradient-to-br from-[#115239] to-[var(--forest-green)] text-white p-4 space-y-2">
-              <h2 className="font-bold text-base">Tổng kết buổi tập</h2>
-              <div className="grid grid-cols-3 gap-2 text-center text-xs">
-                <div className="bg-white/15 rounded-xl p-2">
-                  <p className="opacity-80">Hiệp xong</p>
-                  <p className="font-bold text-base font-mono-num">{summary.total_sets_completed}</p>
-                </div>
-                <div className="bg-white/15 rounded-xl p-2">
-                  <p className="opacity-80">Tổng Reps</p>
-                  <p className="font-bold text-base font-mono-num">{summary.total_reps}</p>
-                </div>
-                <div className="bg-white/15 rounded-xl p-2">
-                  <p className="opacity-80">Volume (kg)</p>
-                  <p className="font-bold text-base font-mono-num">{summary.total_volume_kg}</p>
+          {summary && (() => {
+            const totalBurnedKcal = Math.round(
+              session.exercises.reduce((acc, ex) => {
+                const completedSets = ex.sets.filter((s) => s.completed);
+                if (completedSets.length === 0) return acc;
+                const avgReps =
+                  completedSets.reduce((sum, s) => sum + (s.actual_reps ?? ex.target_reps_snapshot), 0) /
+                  completedSets.length;
+                return (
+                  acc +
+                  estimateExerciseKcal(
+                    completedSets.length,
+                    avgReps,
+                    65,
+                    "STRENGTH",
+                    ex.rest_seconds_snapshot ?? 60
+                  )
+                );
+              }, 0)
+            );
+            return (
+              <div className="rounded-2xl bg-gradient-to-br from-[#115239] to-[var(--forest-green)] text-white p-4 space-y-2">
+                <h2 className="font-bold text-base">Tổng kết buổi tập</h2>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center text-xs">
+                  <div className="bg-white/15 rounded-xl p-2">
+                    <p className="opacity-80">Hiệp xong</p>
+                    <p className="font-bold text-base font-mono-num">{summary.total_sets_completed}</p>
+                  </div>
+                  <div className="bg-white/15 rounded-xl p-2">
+                    <p className="opacity-80">Tổng Reps</p>
+                    <p className="font-bold text-base font-mono-num">{summary.total_reps}</p>
+                  </div>
+                  <div className="bg-white/15 rounded-xl p-2">
+                    <p className="opacity-80">Volume (kg)</p>
+                    <p className="font-bold text-base font-mono-num">{summary.total_volume_kg}</p>
+                  </div>
+                  <div className="bg-white/15 rounded-xl p-2">
+                    <p className="opacity-80">Kcal đốt</p>
+                    <p className="font-bold text-base font-mono-num">~{totalBurnedKcal}</p>
+                  </div>
                 </div>
               </div>
-            </div>
-          )}
+            );
+          })()}
 
           {session.exercises.map((ex) => (
             <div
